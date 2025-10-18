@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Party Chat 🎉</title>
+    <style>
+        body {
+            font-family: "Segoe UI", Roboto, sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+
+            /* Wavey pastel gradient */
+            background: linear-gradient(270deg, #a8edea, #fed6e3, #fbc2eb, #a6c1ee);
+            background-size: 800% 800%;
+            animation: gradientWave 60s ease infinite;
+        }
+
+        @keyframes gradientWave {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+            color: #333;
+            text-shadow: 0 1px 3px rgba(255,255,255,0.6);
+        }
+
+        #login {
+            background: #ffffffcc;
+            padding: 20px 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #name {
+            width: 200px;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            font-size: 1rem;
+        }
+
+        #login button {
+            background: #0078ff;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 20px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        #login button:hover {
+            background: #005fcc;
+        }
+
+        #chatArea {
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+            width: 90%;
+            max-width: 480px;
+            height: 500px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #chatHeader {
+            background: #0078ff;
+            color: white;
+            padding: 15px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.1rem;
+            letter-spacing: 1px;
+        }
+
+        #chat {
+            flex: 1;
+            padding: 10px 15px;
+            overflow-y: auto;
+            background: #f8f9fa;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .date-header {
+            text-align: center;
+            margin: 8px 0;
+            font-weight: bold;
+            color: #555;
+            background: #e9ecef;
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 8px;
+            align-self: center;
+        }
+
+        .message {
+            background: #e1f0ff;
+            border-radius: 10px;
+            padding: 8px 10px;
+            margin: 6px 0;
+            max-width: 80%;
+            word-wrap: break-word;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .own {
+            background: #d4edda;
+            align-self: flex-end;
+        }
+
+        .timestamp {
+            font-size: 0.8em;
+            color: #777;
+            margin-right: 6px;
+        }
+
+        .name {
+            font-weight: bold;
+            margin-right: 4px;
+        }
+
+        #inputArea {
+            display: flex;
+            padding: 10px;
+            border-top: 1px solid #ddd;
+            background: #fafafa;
+        }
+
+        #msg {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 1rem;
+            outline: none;
+        }
+
+        #msg:focus {
+            border-color: #0078ff;
+        }
+
+        #inputArea button {
+            margin-left: 10px;
+            background: #0078ff;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 20px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        #inputArea button:hover {
+            background: #005fcc;
+        }
+
+        #inputArea button:disabled,
+        #msg:disabled {
+            background-color: #ddd;
+            cursor: not-allowed;
+        }
+
+        #chat::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        #chat::-webkit-scrollbar-thumb {
+            background: #ccc;
+            border-radius: 8px;
+        }
+
+        #chat::-webkit-scrollbar-thumb:hover {
+            background: #999;
+        }
+
+        footer {
+            position: absolute;
+            bottom: 10px;
+            font-size: 0.8em;
+            color: #555;
+        }
+    </style>
+</head>
+
+<body>
+<h1>🎉 Party Chat</h1>
+
+<div id="login">
+    <input id="name" placeholder="Enter your name" onkeydown="if(event.key==='Enter') joinChat()" />
+    <button onclick="joinChat()">Join Chat</button>
+</div>
+
+<div id="chatArea">
+    <div id="chatHeader">Party Chat Room 🎈</div>
+    <div id="chat"></div>
+    <div id="inputArea">
+        <input id="msg" placeholder="Type your message..." onkeydown="if(event.key==='Enter') sendMessage()" disabled />
+        <button onclick="sendMessage()" disabled>Send</button>
+    </div>
+</div>
+
+<footer>Made with ❤️ in Rust & Axum</footer>
+
+<script>
+    let ws;
+    let userName = "";
+    let lastDate = "";
+
+    // Connect immediately to show chat history
+    window.onload = () => {
+        ws = new WebSocket("ws://" + location.host + "/ws");
+
+        ws.onmessage = (event) => {
+            try {
+                const data = JSON.parse(event.data);
+                addMessage(data.name, data.text, data.timestamp);
+            } catch {
+                console.warn("Invalid message:", event.data);
+            }
+        };
+
+        ws.onopen = () => console.log("Connected to chat server");
+        ws.onclose = () => console.warn("Disconnected from chat server");
+    };
+
+    function joinChat() {
+        const nameInput = document.getElementById("name");
+        const name = nameInput.value.trim();
+        if (!name) return alert("Please enter a name!");
+
+        userName = name;
+
+        // Hide login box and heading
+        document.getElementById("login").style.display = "none";
+        document.querySelector("h1").style.display = "none";
+
+        // Enable chat input and auto-focus
+        const msgInput = document.getElementById("msg");
+        msgInput.disabled = false;
+        document.querySelector("#inputArea button").disabled = false;
+        msgInput.focus();
+
+        const joinMsg = { name: userName, text: `${userName} joined the chat!`, timestamp: "" };
+        ws.send(JSON.stringify(joinMsg));
+    }
+
+    function sendMessage() {
+        const input = document.getElementById("msg");
+        const text = input.value.trim();
+        if (!text || !userName) return;
+        const msg = { name: userName, text, timestamp: "" };
+        ws.send(JSON.stringify(msg));
+        input.value = "";
+    }
+
+    function addMessage(name, text, timestamp) {
+        const chat = document.getElementById("chat");
+        const msgDiv = document.createElement("div");
+        msgDiv.classList.add("message");
+        if (name === userName) msgDiv.classList.add("own");
+
+        let ts = new Date(timestamp || Date.now());
+        const dateStr = ts.toLocaleDateString();
+        const timeStr = ts.toLocaleTimeString();
+
+        // Add centered date header if new day
+        if (dateStr !== lastDate) {
+            const dateHeader = document.createElement("div");
+            dateHeader.classList.add("date-header");
+            dateHeader.textContent = dateStr;
+            chat.appendChild(dateHeader);
+            lastDate = dateStr;
+        }
+
+        const tsSpan = document.createElement("span");
+        tsSpan.classList.add("timestamp");
+        tsSpan.textContent = "[" + timeStr + "] ";
+
+        const nameSpan = document.createElement("span");
+        nameSpan.classList.add("name");
+        nameSpan.textContent = name + ":";
+
+        const textSpan = document.createElement("span");
+        textSpan.textContent = " " + text;
+
+        msgDiv.appendChild(tsSpan);
+        msgDiv.appendChild(nameSpan);
+        msgDiv.appendChild(textSpan);
+        chat.appendChild(msgDiv);
+        chat.scrollTop = chat.scrollHeight;
+    }
+</script>
+</body>
+</html>
